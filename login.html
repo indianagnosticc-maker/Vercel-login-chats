@@ -3,17 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sign in</title>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Nyktara Chats</title>
+<link rel="preconnect" href="https://accounts.google.com">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
+<script src="https://accounts.google.com/gsi/client" async></script>
 <style>
 :root{color-scheme:light;--bg:#fff;--fill:#f2f4f7;--fill2:#e9ecf1;--text:#17191f;--muted:#767d89;--blue:#1d72fe}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1115;--fill:#1a1d24;--fill2:#232731;--text:#f2f4f7;--muted:#969dab}}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{min-height:100dvh;display:grid;place-items:center;padding:68px 24px 24px;background:var(--bg);color:var(--text);font-family:Figtree,system-ui,sans-serif}
+body{min-height:100dvh;display:grid;place-items:center;padding:68px 24px 24px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Roboto,sans-serif}
 main{width:100%;max-width:330px;display:flex;flex-direction:column}
 button,input{font:inherit;color:inherit;border:0;outline:0;background:none}
 button{cursor:pointer}
-.google,.field,.go{width:100%;background:var(--fill);transition:background-color .2s,box-shadow .2s,filter .2s}
+.google,.field,.go{width:100%;background:var(--fill);}
 .google{height:54px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:16px;font-weight:600}
 .google:hover{background:var(--fill2)}
 .google svg{width:22px;height:22px}
@@ -35,28 +38,22 @@ button:focus-visible{box-shadow:0 0 0 3px rgba(29,114,254,.35)}
 #msg.ok{color:var(--blue)}
 button:disabled{cursor:wait}
 #privacyText{font-size:12px;color:var(--muted);line-height:1.5;padding:8px 4px 0}
-main{animation:in .45s cubic-bezier(.22,1,.36,1)}
-@keyframes in{from{opacity:0;transform:translateY(10px)}}
-#back{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--fill);animation:in .35s}
-#back svg,#pfpBox svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#pfpBox{align-self:center;width:88px;height:88px;border-radius:50%;background:var(--fill);color:var(--muted);display:grid;place-items:center;cursor:pointer;margin-bottom:16px;overflow:hidden}
-#pfpBox img{width:100%;height:100%;object-fit:cover;animation:in .35s}
-#btnGoogleAuth{display:flex;justify-content:center;min-height:44px;color-scheme:light}
+#back{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--fill);}
+#back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
 <button type="button" id="back" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
 <main>
-  <div id="btnGoogleAuth"></div>
+  <button type="button" class="google" id="btnGoogleAuth"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
   <p class="or">or</p>
   <form id="authForm" novalidate style="display:flex;flex-direction:column">
-    <label id="pfpBox" aria-label="Add profile photo" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="pfpInput" accept="image/*" hidden></label>
     <input class="field" id="authName" placeholder="Your name" aria-label="Your name" maxlength="32" autocomplete="name" hidden>
     <input class="field" id="authUsername" placeholder="Username" aria-label="Username" maxlength="20" autocapitalize="none" autocomplete="off" hidden>
     <input class="field" id="authEmail" type="email" placeholder="Email address" aria-label="Email address" autocomplete="email">
     <input class="field" id="authPassword" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
     <label class="check"><input type="checkbox" id="accept"> <span>I accept the <a href="#" id="privacyLink">Privacy Policy</a></span></label>
-    <p id="privacyText" hidden>Your email is used only to sign you in to Yuki. We never sell your personal information.</p>
+    <p id="privacyText" hidden>Your email is used only to sign you in to Nyktara Chats. We never sell your personal information.</p>
     <button class="go" id="btnAuthSubmit">Continue</button>
   </form>
   <p id="msg" role="status"></p>
@@ -67,26 +64,8 @@ main{animation:in .45s cubic-bezier(.22,1,.36,1)}
 const V='https://www.gstatic.com/firebasejs/12.19.0/firebase-';
 const $=id=>document.getElementById(id);
 const APP='./yuki.html';
-let signup=false,A,F,auth,db,photo='';
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-async function swap(change){
-  const m=document.querySelector('main'),d=still?0:1;
-  const out=m.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(8px)'}],{duration:160*d,easing:'ease-in',fill:'forwards'});
-  await out.finished;change();out.cancel();
-  m.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:300*d,easing:'cubic-bezier(.22,1,.36,1)'});
-}
-/* photo is cropped to a small square and saved as photoURL, which the app already reads */
-$('pfpInput').onchange=async e=>{
-  const file=e.target.files[0];if(!file)return;
-  try{
-    const img=await createImageBitmap(file),side=Math.min(img.width,img.height),c=document.createElement('canvas');
-    c.width=c.height=256;
-    c.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,256,256);
-    photo=c.toDataURL('image/jpeg',.82);
-    const view=$('pfpBox').querySelector('img,svg'),next=new Image();
-    next.src=photo;next.alt='';view.replaceWith(next);
-  }catch(err){console.error(err);say('Could not open this photo. Try another.');}
-};
+let signup=false,A,F,auth,db;
+const swap=async change=>change();
 const buttons=['btnGoogleAuth','btnGuestAuth','btnAuthSubmit'].map($);
 const busy=v=>buttons.forEach(b=>b.disabled=v);
 const say=(t,ok)=>{$('msg').textContent=t;$('msg').className=ok?'ok':'';};
@@ -115,7 +94,7 @@ async function run(task){
 
 const toggle=()=>swap(()=>{
   signup=!signup;say('');
-  $('pfpBox').hidden=$('back').hidden=!signup;
+  $('back').hidden=!signup;
   $('authName').hidden=$('authUsername').hidden=!signup;
   $('btnAuthSubmit').textContent=signup?'Create account':'Continue';
   $('prompt').textContent=signup?'Already have an account?':'New here?';
@@ -135,7 +114,7 @@ try{
   auth=A.getAuth(fb);db=F.getFirestore(fb);
   const go=()=>location.replace(APP);
   const setup=u=>swap(()=>{
-    $('pfpBox').hidden=$('back').hidden=false;
+    $('back').hidden=false;
     $('back').onclick=()=>run(async()=>{
       if(u.isAnonymous)await A.deleteUser(u).catch(()=>A.signOut(auth));
       else await A.signOut(auth);
@@ -146,7 +125,6 @@ try{
     $('authName').hidden=$('authUsername').hidden=false;
     $('authName').value=u.displayName||'';
     $('authUsername').value=(u.email||'').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'_').slice(0,20);
-    if(!photo&&u.photoURL){const next=new Image();next.src=u.photoURL;next.alt='';next.referrerPolicy='no-referrer';$('pfpBox').querySelector('img,svg').replaceWith(next);}
     $('btnAuthSubmit').textContent='Done';say('Choose a name and username',true);
     $('authForm').onsubmit=e=>{
       e.preventDefault();
@@ -158,7 +136,7 @@ try{
           const h=F.doc(db,'usernames',user);
           if((await t.get(h)).exists())throw new Error('TAKEN');
           t.set(h,{uid:u.uid,at:F.serverTimestamp()});
-          t.set(F.doc(db,'users',u.uid),{username:user,display:name,email:u.email||'',isGuest:u.isAnonymous,createdAt:F.serverTimestamp(),lastSeen:F.serverTimestamp(),emailVerified:u.emailVerified,...((photo||u.photoURL)&&{photoURL:photo||u.photoURL})});
+          t.set(F.doc(db,'users',u.uid),{username:user,display:name,email:u.email||'',isGuest:u.isAnonymous,createdAt:F.serverTimestamp(),lastSeen:F.serverTimestamp(),emailVerified:u.emailVerified});
         });
         go();
       });
@@ -174,24 +152,21 @@ try{
   });
   busy(false);
 
-  /* Google's own in-page sign-in (FedCM): no firebaseapp.com tab */
-  const gsi=document.createElement('script');
-  gsi.src='https://accounts.google.com/gsi/client';
-  gsi.onerror=()=>say('Google sign-in could not load. Check your connection.');
-  gsi.onload=()=>{
-    google.accounts.id.initialize({
+  /* plain button -> Google's account window (no firebaseapp.com page, no One Tap card) */
+  let google_;
+  $('btnGoogleAuth').onclick=()=>{
+    if(!window.google?.accounts?.oauth2)return say('Google is still loading. Tap again.');
+    say('');
+    google_??=google.accounts.oauth2.initTokenClient({
       client_id:'1055284096143-ea00o5l199nd1g6ovmlgrs4alijl4s64.apps.googleusercontent.com',
-      use_fedcm_for_button:true,
-      use_fedcm_for_prompt:true,
-      callback:res=>run(()=>A.signInWithCredential(auth,A.GoogleAuthProvider.credential(res.credential)))
+      scope:'openid email profile',
+      prompt:'select_account',
+      callback:res=>res.error?say('Google sign-in cancelled.')
+        :run(()=>A.signInWithCredential(auth,A.GoogleAuthProvider.credential(null,res.access_token))),
+      error_callback:e=>say(e.type==='popup_failed_to_open'?'Popup blocked. Allow popups and try again.':'Google sign-in cancelled.')
     });
-    google.accounts.id.renderButton($('btnGoogleAuth'),{
-      type:'standard',shape:'pill',size:'large',text:'continue_with',logo_alignment:'center',
-      theme:matchMedia('(prefers-color-scheme: dark)').matches?'filled_black':'outline',
-      width:Math.min(330,document.querySelector('main').clientWidth)
-    });
+    google_.requestAccessToken();
   };
-  document.head.append(gsi);
   $('btnGuestAuth').onclick=()=>run(()=>A.signInAnonymously(auth));
 
   $('authForm').onsubmit=e=>{
@@ -219,7 +194,7 @@ try{
           const h=F.doc(db,'usernames',user);
           if((await t.get(h)).exists())throw new Error('TAKEN');
           t.set(h,{uid:c.user.uid});
-          t.set(F.doc(db,'users',c.user.uid),{username:user,display:name,email,createdAt:F.serverTimestamp(),lastSeen:F.serverTimestamp(),emailVerified:false,...(photo&&{photoURL:photo})});
+          t.set(F.doc(db,'users',c.user.uid),{username:user,display:name,email,createdAt:F.serverTimestamp(),lastSeen:F.serverTimestamp(),emailVerified:false});
         });
       }catch(err){await A.deleteUser(c.user).catch(()=>{});throw err;}
       await A.sendEmailVerification(c.user);
