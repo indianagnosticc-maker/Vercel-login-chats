@@ -7,7 +7,10 @@
 <link rel="preconnect" href="https://accounts.google.com">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-lite.js">
+<link rel="prefetch" href="./yuki.html">
+<link rel="prefetch" href="./yuki.js">
+<link rel="prefetch" href="./yuki.css">
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
 :root{color-scheme:light;--bg:#fff;--fill:#f2f4f7;--fill2:#e9ecf1;--text:#17191f;--muted:#767d89;--blue:#1d72fe}
@@ -36,7 +39,7 @@ button:focus-visible{box-shadow:0 0 0 3px rgba(29,114,254,.35)}
 [hidden]{display:none!important}
 #msg{min-height:20px;margin-top:10px;text-align:center;font-size:13px;color:#e5484d}
 #msg.ok{color:var(--blue)}
-button:disabled{cursor:wait}
+button:disabled{cursor:wait;opacity:.6}
 #privacyText{font-size:12px;color:var(--muted);line-height:1.5;padding:8px 4px 0}
 #back{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--fill);}
 #back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -84,10 +87,10 @@ const errors={
 };
 async function run(task){
   if(!/^https?:$/.test(location.protocol))return say('This file is opened locally. Host it (https) to sign in.');
-  busy(true);say('Connecting…',true);
+  busy(true);
   let timer;
   const limit=new Promise((_,no)=>timer=setTimeout(()=>no({code:'timeout'}),30000));
-  try{await Promise.race([task(),limit]);if($('msg').textContent==='Connecting…')say('');}
+  try{await Promise.race([task(),limit]);}
   catch(e){console.error(e);say(errors[e.code]||(e.message==='TAKEN'?'Username already taken.':'Failed: '+(e.code||e.message)));}
   finally{clearTimeout(timer);busy(false);}
 }
@@ -106,12 +109,14 @@ $('back').onclick=toggle;
 $('privacyLink').onclick=e=>{e.preventDefault();$('privacyText').hidden=!$('privacyText').hidden;};
 $('authForm').onsubmit=e=>e.preventDefault();
 
-busy(true);
 try{
-  const [app,a,f]=await Promise.all([import(V+'app.js'),import(V+'auth.js'),import(V+'firestore.js')]);
-  A=a;F=f;
+  const fsLoad=import(V+'firestore-lite.js');
+  const [app,a]=await Promise.all([import(V+'app.js'),import(V+'auth.js')]);
+  A=a;
   const fb=app.initializeApp({apiKey:"AIzaSyDZWHHSGkbdN5NLRdBKwecHHf7m2yu5cAk",authDomain:"yuki-820b3.firebaseapp.com",projectId:"yuki-820b3",storageBucket:"yuki-820b3.firebasestorage.app",messagingSenderId:"1055284096143",appId:"1:1055284096143:web:f9463859371eb606db14fa"});
-  auth=A.getAuth(fb);db=F.getFirestore(fb);
+  auth=A.initializeAuth(fb,{persistence:[A.indexedDBLocalPersistence,A.browserLocalPersistence]});
+  const ready=fsLoad.then(f=>{F=f;db=f.getFirestore(fb);});
+  ready.catch(e=>{console.error(e);say('Could not connect. Reload the page.');});
   const go=()=>location.replace(APP);
   const setup=u=>swap(()=>{
     $('back').hidden=false;
@@ -132,6 +137,7 @@ try{
       if(!name)return say('Enter your name.');
       if(!/^[a-z0-9_]{3,20}$/.test(user))return say('Username: 3-20 characters (a-z, 0-9, _).');
       run(async()=>{
+        await ready;
         await F.runTransaction(db,async t=>{
           const h=F.doc(db,'usernames',user);
           if((await t.get(h)).exists())throw new Error('TAKEN');
@@ -146,11 +152,11 @@ try{
     if(!u)return;
     if(!u.isAnonymous&&!u.emailVerified)return;
     try{
+      await ready;
       const d=await F.getDoc(F.doc(db,'users',u.uid));
       if(d.exists()&&d.data().username)go();else setup(u);
     }catch(e){console.error(e);say('Could not load your profile. Reload the page.');}
   });
-  busy(false);
 
   /* plain button -> Google's account window (no firebaseapp.com page, no One Tap card) */
   let google_;
@@ -190,6 +196,7 @@ try{
       }
       const c=await A.createUserWithEmailAndPassword(auth,email,pass);
       try{
+        await ready;
         await F.runTransaction(db,async t=>{
           const h=F.doc(db,'usernames',user);
           if((await t.get(h)).exists())throw new Error('TAKEN');
