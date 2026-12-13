@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="boot">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -43,10 +43,21 @@ button:disabled{cursor:wait;opacity:.6}
 #privacyText{font-size:12px;color:var(--muted);line-height:1.5;padding:8px 4px 0}
 #back{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:14px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--fill);}
 #back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.boot main,.boot #back{display:none!important}
+#loader{display:none;width:28px;height:28px;border-radius:50%;border:3px solid var(--fill2);border-top-color:#1d72fe;animation:spin .8s linear infinite}
+.boot #loader{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+#retry{position:fixed;left:50%;top:60%;translate:-50%;padding:12px 26px;border-radius:24px;background:#1d72fe;color:#fff}
+.pw{position:relative;display:block}
+.pw button{position:absolute;right:8px;top:0;height:49px;padding:0 10px;font-size:13px;color:var(--muted)}
+.pw input{padding-right:70px}
+#forgot{align-self:flex-end;font-size:13px;color:var(--muted);padding:6px 4px}
 </style>
 </head>
 <body>
 <button type="button" id="back" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+<div id="loader" role="status" aria-label="Loading"></div>
+<button type="button" id="retry" hidden>Retry</button>
 <main>
   <button type="button" class="google" id="btnGoogleAuth"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
   <p class="or">or</p>
@@ -54,7 +65,8 @@ button:disabled{cursor:wait;opacity:.6}
     <input class="field" id="authName" placeholder="Your name" aria-label="Your name" maxlength="32" autocomplete="name" hidden>
     <input class="field" id="authUsername" placeholder="Username" aria-label="Username" maxlength="20" autocapitalize="none" autocomplete="off" hidden>
     <input class="field" id="authEmail" type="email" placeholder="Email address" aria-label="Email address" autocomplete="email">
-    <input class="field" id="authPassword" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+    <span class="pw"><input class="field" id="authPassword" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password"><button type="button" id="eye">Show</button></span>
+    <button type="button" id="forgot">Forgot password?</button>
     <label class="check"><input type="checkbox" id="accept"> <span>I accept the <a href="#" id="privacyLink">Privacy Policy</a></span></label>
     <p id="privacyText" hidden>Your email is used only to sign you in to Nyktara Chats. We never sell your personal information.</p>
     <button class="go" id="btnAuthSubmit">Continue</button>
@@ -75,6 +87,9 @@ const say=(t,ok)=>{$('msg').textContent=t;$('msg').className=ok?'ok':'';};
 const errors={
   timeout:'No response. Open the hosted link in Chrome or Safari, not a preview or in-app browser.',
   'auth/operation-not-supported-in-this-environment':'Sign-in does not work here. Open the hosted link in Chrome or Safari.',
+  'auth/weak-password':'Password is too weak.',
+  'auth/too-many-requests':'Too many attempts. Try again later.',
+  'auth/user-disabled':'This account is disabled.',
   'auth/email-already-in-use':'This email is already in use.',
   'auth/invalid-email':'Enter a valid email address.',
   'auth/invalid-credential':'Sign-in rejected. Check your password, or the Google client ID in Firebase.',
@@ -97,15 +112,21 @@ async function run(task){
 
 const toggle=()=>swap(()=>{
   signup=!signup;say('');
-  $('back').hidden=!signup;
+  $('back').hidden=!signup;$('forgot').hidden=signup;
   $('authName').hidden=$('authUsername').hidden=!signup;
   $('btnAuthSubmit').textContent=signup?'Create account':'Continue';
   $('prompt').textContent=signup?'Already have an account?':'New here?';
   $('btnToggleAuthMode').textContent=signup?'Sign in':'Create account';
   $('authPassword').autocomplete=signup?'new-password':'current-password';
 });
-$('btnToggleAuthMode').onclick=toggle;
-$('back').onclick=toggle;
+$('btnToggleAuthMode').onclick=()=>{if(signup)history.back();else{history.pushState({v:1},'');toggle();}};
+$('back').onclick=()=>history.back();
+let onBack=()=>{if(signup)toggle();};
+addEventListener('popstate',()=>onBack());
+$('eye').onclick=()=>{const f=$('authPassword'),show=f.type==='password';f.type=show?'text':'password';$('eye').textContent=show?'Hide':'Show';};
+const reveal=()=>{document.documentElement.classList.remove('boot');clearTimeout(bootTimer);$('retry').hidden=true;};
+const bootTimer=setTimeout(()=>{$('retry').hidden=false;},15000);
+$('retry').onclick=()=>{sessionStorage.removeItem('hops');localStorage.removeItem('ready');location.reload();};
 $('privacyLink').onclick=e=>{e.preventDefault();$('privacyText').hidden=!$('privacyText').hidden;};
 $('authForm').onsubmit=e=>e.preventDefault();
 
@@ -117,10 +138,18 @@ try{
   auth=A.initializeAuth(fb,{persistence:[A.indexedDBLocalPersistence,A.browserLocalPersistence]});
   const ready=fsLoad.then(f=>{F=f;db=f.getFirestore(fb);});
   ready.catch(e=>{console.error(e);say('Could not connect. Reload the page.');});
-  const go=()=>location.replace(APP);
+  let current;
+  const go=()=>{
+    const hops=JSON.parse(sessionStorage.getItem('hops')||'[]').filter(t=>Date.now()-t<30000);
+    if(hops.length>=3){clearTimeout(bootTimer);$('retry').hidden=false;return;}
+    sessionStorage.setItem('hops',JSON.stringify([...hops,Date.now()]));
+    localStorage.setItem('ready',current);
+    location.replace(APP);
+  };
   const setup=u=>swap(()=>{
-    $('back').hidden=false;
-    $('back').onclick=()=>run(async()=>{
+    $('back').hidden=false;$('forgot').hidden=true;reveal();
+    history.pushState({v:2},'');
+    onBack=()=>run(async()=>{
       if(u.isAnonymous)await A.deleteUser(u).catch(()=>A.signOut(auth));
       else await A.signOut(auth);
       location.reload();
@@ -149,32 +178,49 @@ try{
     };
   });
   A.onAuthStateChanged(auth,async u=>{
-    if(!u)return;
-    if(!u.isAnonymous&&!u.emailVerified)return;
+    if(!u){localStorage.removeItem('ready');reveal();return;}
+    if(!u.isAnonymous&&!u.emailVerified){reveal();return;}
+    current=u.uid;
+    if(localStorage.getItem('ready')===u.uid)return go();
     try{
       await ready;
       const d=await F.getDoc(F.doc(db,'users',u.uid));
       if(d.exists()&&d.data().username)go();else setup(u);
-    }catch(e){console.error(e);say('Could not load your profile. Reload the page.');}
+    }catch(e){console.error(e);clearTimeout(bootTimer);$('retry').hidden=false;}
   });
 
-  /* plain button -> Google's account window (no firebaseapp.com page, no One Tap card) */
-  let google_;
-  $('btnGoogleAuth').onclick=()=>{
-    if(!window.google?.accounts?.oauth2)return say('Google is still loading. Tap again.');
-    say('');
-    google_??=google.accounts.oauth2.initTokenClient({
-      client_id:'1055284096143-ea00o5l199nd1g6ovmlgrs4alijl4s64.apps.googleusercontent.com',
-      scope:'openid email profile',
-      prompt:'select_account',
-      callback:res=>res.error?say('Google sign-in cancelled.')
-        :run(()=>A.signInWithCredential(auth,A.GoogleAuthProvider.credential(null,res.access_token))),
-      error_callback:e=>say(e.type==='popup_failed_to_open'?'Popup blocked. Allow popups and try again.':'Google sign-in cancelled.')
-    });
-    google_.requestAccessToken();
+  /* Google: sheet on this page; if the browser can't show it, same tab redirect. Never a new tab. */
+  const CLIENT='1055284096143-ea00o5l199nd1g6ovmlgrs4alijl4s64.apps.googleusercontent.com';
+  const rand=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
+  const signIn=token=>run(()=>A.signInWithCredential(auth,A.GoogleAuthProvider.credential(token)));
+  const redirect=()=>{
+    const state=rand(),nonce=rand();
+    sessionStorage.setItem('oauth',JSON.stringify({state,nonce}));
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:CLIENT,redirect_uri:location.origin+'/login.html',response_type:'id_token',scope:'openid email profile',prompt:'select_account',state,nonce}));
   };
+  $('btnGoogleAuth').onclick=()=>{
+    if(!window.google?.accounts?.id||!('IdentityCredential' in window))return redirect();
+    say('');
+    google.accounts.id.initialize({client_id:CLIENT,use_fedcm_for_prompt:true,callback:res=>signIn(res.credential)});
+    google.accounts.id.prompt(m=>{if(m.isSkippedMoment())redirect();});
+  };
+  const back=new URLSearchParams(location.hash.slice(1));
+  if(back.has('id_token')||back.has('error')){
+    const saved=JSON.parse(sessionStorage.getItem('oauth')||'{}');
+    sessionStorage.removeItem('oauth');
+    history.replaceState(null,'',location.pathname);
+    const token=back.get('id_token');
+    let nonce;try{nonce=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).nonce;}catch{}
+    if(token&&saved.state===back.get('state')&&saved.nonce===nonce)signIn(token);
+    else say('Google sign-in cancelled.');
+  }
   $('btnGuestAuth').onclick=()=>run(()=>A.signInAnonymously(auth));
 
+  $('forgot').onclick=()=>{
+    const email=$('authEmail').value.trim();
+    if(!email||!$('authEmail').checkValidity())return say('Enter your email first.');
+    run(async()=>{await A.sendPasswordResetEmail(auth,email);say('If this account exists, a reset link was sent.',true);});
+  };
   $('authForm').onsubmit=e=>{
     e.preventDefault();
     const email=$('authEmail').value.trim().toLowerCase(),pass=$('authPassword').value;
@@ -206,11 +252,11 @@ try{
       }catch(err){await A.deleteUser(c.user).catch(()=>{});throw err;}
       await A.sendEmailVerification(c.user);
       await A.signOut(auth);
-      await toggle();
+      history.back();await new Promise(done=>setTimeout(done,100));
       say('Verification email sent. Verify, then sign in.',true);
     });
   };
-}catch(e){console.error(e);say('Could not connect. Check your internet and reload.');}
+}catch(e){console.error(e);clearTimeout(bootTimer);$('retry').hidden=false;}
 </script>
 </body>
 </html>
