@@ -1,7 +1,16 @@
 <!DOCTYPE html>
-<html lang="en" class="boot">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>
+try{
+  const recent=JSON.parse(sessionStorage.getItem('hops')||'[]').filter(t=>Date.now()-t<30000);
+  if(localStorage.getItem('ready')){
+    if(!recent.length){sessionStorage.setItem('hops',JSON.stringify([Date.now()]));location.replace('./yuki.html');}
+    else document.documentElement.classList.add('boot');
+  }
+}catch{}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nyktara Chats</title>
 <link rel="preconnect" href="https://accounts.google.com">
@@ -15,7 +24,7 @@
 <script src="https://accounts.google.com/gsi/client" async></script>
 <style>
 :root{color-scheme:dark;--line:#232323;--muted:#8a8a8a;--lime:#a3e96b}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:where(*:not(#gbox *)){box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{min-height:100dvh;background:#0a0a0a;color:#fff;font-family:Inter,system-ui,-apple-system,Roboto,sans-serif;padding:calc(18px + env(safe-area-inset-top,0px)) 20px 20px}
 .wrap{max-width:400px;margin:auto;min-height:calc(100dvh - 38px);display:flex;flex-direction:column}
@@ -72,6 +81,16 @@ button{position:relative;overflow:hidden}
 .light footer button{color:#111}
 .light #loader{border-color:#eee;border-top-color:#111}
 #gbox{display:flex;justify-content:center;min-height:44px;color-scheme:light}
+#cont{height:52px;border-radius:6px;background:#1d72fe;color:#fff;font-size:15px;font-weight:500;line-height:1.3;padding:0 14px;white-space:nowrap;text-overflow:ellipsis}
+#cont small{display:block;font-size:12px;font-weight:400;opacity:.8;overflow:hidden;text-overflow:ellipsis}
+.known .soc{display:grid;grid-template-columns:1fr 1fr}
+.known #cont{grid-column:1/-1}
+.known .soc button:not(#cont){font-size:14px}
+.known #btnGuestAuth{padding-left:30px}
+.known #gbox{overflow:hidden}
+#theme svg{transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
+#theme.spin svg{transform:rotate(360deg)}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 </style>
 <script>try{if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')}catch{}</script>
 </head>
@@ -86,6 +105,7 @@ button{position:relative;overflow:hidden}
 <main class="signup">
   <h1 id="title">Get your free account</h1>
   <div class="soc nosetup">
+    <button type="button" id="cont" hidden><span></span><small></small></button>
     <button type="button" id="btnGuestAuth"><svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4.5"/><path d="M3.500 21c0-4.500 4-7 8.500-7s8.500 2.500 8.500 7z"/></svg>Continue as Guest</button>
     <button type="button" id="btnGoogleAuth"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
   </div>
@@ -121,9 +141,20 @@ document.addEventListener('pointerdown',e=>{
 });
 </script>
 <script>
-document.getElementById('theme').onclick=()=>{
-  const light=document.documentElement.classList.toggle('light');
-  try{localStorage.setItem('theme',light?'light':'dark')}catch{}
+document.getElementById('theme').onclick=e=>{
+  const root=document.documentElement,btn=e.currentTarget;
+  const flip=()=>{
+    const light=root.classList.toggle('light');
+    try{localStorage.setItem('theme',light?'light':'dark')}catch{}
+  };
+  btn.classList.toggle('spin');
+  if(!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches)return flip();
+  /* new theme grows as a circle from the sun/moon */
+  const box=btn.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+  const end=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  document.startViewTransition(flip).ready.then(()=>root.animate(
+    {clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${end}px at ${x}px ${y}px)`]},
+    {duration:550,easing:'ease-in-out',pseudoElement:'::view-transition-new(root)'}));
 };
 </script>
 <script type="module">
@@ -166,7 +197,7 @@ const main=document.querySelector('main');
 function render(v){
   view=['login','step2'].includes(v)?v:'signup';
   signup=view!=='login';
-  main.className=(signup?'signup':'login')+(view==='step2'?' step2':'');
+  main.className=(signup?'signup':'login')+(view==='step2'?' step2':'')+(main.classList.contains('known')?' known':'');
   $('title').textContent=signup?'Get your free account':'Log in to Nyktara';
   $('btnAuthSubmit').textContent=!signup?'Login':view==='step2'?'Create account':'Continue with Email';
   $('authPassword').autocomplete=signup?'new-password':'current-password';
@@ -235,6 +266,7 @@ try{
     if(!u){localStorage.removeItem('ready');reveal();return;}
     if(!u.isAnonymous&&!u.emailVerified){reveal();return;}
     current=u.uid;
+    if(u.providerData?.some(x=>x.providerId==='google.com'))localStorage.setItem('last',JSON.stringify({name:u.displayName,email:u.email}));
     if(localStorage.getItem('ready')===u.uid)return go();
     const m=u.metadata||{};
     if(u.isAnonymous&&m.creationTime&&m.creationTime===m.lastSignInTime)return setup(u);
@@ -249,12 +281,22 @@ try{
   const CLIENT='1055284096143-ea00o5l199nd1g6ovmlgrs4alijl4s64.apps.googleusercontent.com';
   const rand=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
   const signIn=token=>run(()=>A.signInWithCredential(auth,A.GoogleAuthProvider.credential(token)));
-  const redirect=()=>{
+  const redirect=hint=>{
     const state=rand(),nonce=rand();
     sessionStorage.setItem('oauth',JSON.stringify({state,nonce}));
-    location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:CLIENT,redirect_uri:location.origin+'/login.html',response_type:'id_token',scope:'openid email profile',prompt:'select_account',state,nonce}));
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:CLIENT,redirect_uri:location.origin+'/login.html',response_type:'id_token',scope:'openid email profile',...(typeof hint==='string'?{login_hint:hint}:{prompt:'select_account'}),state,nonce}));
   };
-  $('btnGoogleAuth').onclick=redirect; /* only for browsers without the in-page sheet */
+  $('btnGoogleAuth').onclick=()=>redirect();
+  let last=null;try{last=JSON.parse(localStorage.getItem('last'));}catch{}
+  if(last?.email){
+    main.classList.add('known');
+    $('cont').hidden=false;
+    $('cont').querySelector('span').textContent='Continue as '+(last.name||'you');
+    $('cont').querySelector('small').textContent=last.email;
+    $('cont').onclick=()=>redirect(last.email);
+    $('btnGuestAuth').lastChild.textContent='Guest';
+    $('btnGoogleAuth').lastChild.textContent='Google';
+  } /* only for browsers without the in-page sheet */
   const gbox=document.createElement('div');gbox.id='gbox';
   const drawGoogle=()=>{
     if(!window.google?.accounts?.id||!('IdentityCredential' in window))return false;
@@ -263,8 +305,8 @@ try{
       $('btnGoogleAuth').after(gbox);
     }
     gbox.replaceChildren();
-    google.accounts.id.renderButton(gbox,{type:'standard',text:'continue_with',shape:'rectangular',size:'large',logo_alignment:'left',
-      theme:document.documentElement.classList.contains('light')?'outline':'filled_black',width:Math.min(400,innerWidth-40)});
+    google.accounts.id.renderButton(gbox,{type:'standard',text:last?.email?'signin':'continue_with',shape:'rectangular',size:'large',logo_alignment:'left',
+      theme:document.documentElement.classList.contains('light')?'outline':'filled_black',width:last?.email?Math.floor((Math.min(400,innerWidth-40)-12)/2):Math.min(400,innerWidth-40)});
     $('btnGoogleAuth').hidden=true;
     return true;
   };
