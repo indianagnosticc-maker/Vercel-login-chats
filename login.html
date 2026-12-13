@@ -26,8 +26,9 @@ try{
 :root{color-scheme:dark;--line:#232323;--muted:#8a8a8a;--lime:#a3e96b}
 :where(*:not(#gbox *)){box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{min-height:100dvh;background:#0a0a0a;color:#fff;font-family:Inter,system-ui,-apple-system,Roboto,sans-serif;padding:calc(18px + env(safe-area-inset-top,0px)) 20px 20px}
-.wrap{max-width:400px;margin:auto;min-height:calc(100dvh - 38px);display:flex;flex-direction:column}
+html{overscroll-behavior:none}
+body{min-height:100svh;background:#0a0a0a;color:#fff;font-family:Inter,system-ui,-apple-system,Roboto,sans-serif;padding:calc(18px + env(safe-area-inset-top,0px)) 20px 20px}
+.wrap{max-width:400px;margin:auto;min-height:calc(100svh - 38px - env(safe-area-inset-top,0px));display:flex;flex-direction:column}
 button,input{font:inherit;color:inherit;border:0;outline:0;background:none}
 button{cursor:pointer}button:disabled{opacity:.6;cursor:wait}
 #back{width:36px;height:36px;border-radius:50%;background:#222;display:grid;place-items:center}
@@ -85,8 +86,8 @@ button{position:relative;overflow:hidden}
 #cont small{display:block;font-size:12px;font-weight:400;opacity:.8;overflow:hidden;text-overflow:ellipsis}
 .known .soc{display:grid;grid-template-columns:1fr 1fr}
 .known #cont{grid-column:1/-1}
-.known .soc button:not(#cont){font-size:14px}
-.known #btnGuestAuth{padding-left:30px}
+.known .soc button:not(#cont){font-size:14px;width:100%;min-width:0}
+.known #btnGuestAuth,.known #btnGoogleAuth{padding-left:30px}
 .known #gbox{overflow:hidden}
 #theme svg{transition:transform .5s cubic-bezier(.3,1.4,.5,1)}
 #theme.spin svg{transform:rotate(360deg)}
@@ -286,7 +287,12 @@ try{
     sessionStorage.setItem('oauth',JSON.stringify({state,nonce}));
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:CLIENT,redirect_uri:location.origin+'/login.html',response_type:'id_token',scope:'openid email profile',...(typeof hint==='string'?{login_hint:hint}:{prompt:'select_account'}),state,nonce}));
   };
-  $('btnGoogleAuth').onclick=()=>redirect();
+  $('btnGoogleAuth').onclick=()=>{
+    if(!window.google?.accounts?.id||!('IdentityCredential' in window))return redirect();
+    say('');
+    google.accounts.id.initialize({client_id:CLIENT,use_fedcm_for_prompt:true,callback:res=>signIn(res.credential)});
+    google.accounts.id.prompt(m=>{if(m.isSkippedMoment())redirect();});
+  };
   let last=null;try{last=JSON.parse(localStorage.getItem('last'));}catch{}
   if(last?.email){
     main.classList.add('known');
@@ -297,21 +303,6 @@ try{
     $('btnGuestAuth').lastChild.textContent='Guest';
     $('btnGoogleAuth').lastChild.textContent='Google';
   } /* only for browsers without the in-page sheet */
-  const gbox=document.createElement('div');gbox.id='gbox';
-  const drawGoogle=()=>{
-    if(!window.google?.accounts?.id||!('IdentityCredential' in window))return false;
-    if(!gbox.isConnected){
-      google.accounts.id.initialize({client_id:CLIENT,use_fedcm_for_button:true,callback:res=>signIn(res.credential)});
-      $('btnGoogleAuth').after(gbox);
-    }
-    gbox.replaceChildren();
-    google.accounts.id.renderButton(gbox,{type:'standard',text:last?.email?'signin':'continue_with',shape:'rectangular',size:'large',logo_alignment:'left',
-      theme:document.documentElement.classList.contains('light')?'outline':'filled_black',width:last?.email?Math.floor((Math.min(400,innerWidth-40)-12)/2):Math.min(400,innerWidth-40)});
-    $('btnGoogleAuth').hidden=true;
-    return true;
-  };
-  let tries=0;const wait=setInterval(()=>{if(drawGoogle()||++tries>40)clearInterval(wait);},150);
-  $('theme').addEventListener('click',()=>{if(gbox.isConnected)drawGoogle();});
   const back=new URLSearchParams(location.hash.slice(1));
   if(back.has('id_token')||back.has('error')){
     const saved=JSON.parse(sessionStorage.getItem('oauth')||'{}');
