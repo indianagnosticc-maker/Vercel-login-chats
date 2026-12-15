@@ -79,7 +79,8 @@ button{font:inherit;border:0;cursor:pointer;color:inherit;background:none}
 .review:first-child{border-top:0}
 .review.out{opacity:0;transform:translateX(30px);max-height:0;padding-top:0;padding-bottom:0}
 .rtop{display:flex;gap:12px;align-items:flex-start}
-.av{width:46px;height:46px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:600;font-size:17px;flex:none}
+.av{position:relative;overflow:hidden;width:46px;height:46px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:600;font-size:17px;flex:none}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#e9ecef}
 .rmain{flex:1;min-width:0}
 .rrow{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -179,17 +180,15 @@ body:has(#login:not(.hidden)){padding:0;background:#f2f8f5;display:block}
 
   <section class="bars rise" id="stats" style="animation-delay:.12s"></section>
 
-  <section class="popup rise" style="animation-delay:.18s">
-    <div><h2>Feedback popup</h2><div class="st" id="popupStatus">Loading setting…</div></div>
-    <button id="popupToggle" type="button" class="toggle" aria-label="Toggle feedback popup" disabled></button>
-  </section>
+  
 
   <section class="rise" style="animation-delay:.24s">
     <div class="rhead"><h2>User feedback</h2><span id="feedbackCount">0 entries</span></div>
     <div id="feedbackList"><div class="empty">Loading feedback…</div></div>
   </section>
 
-  <button id="popupResend" type="button" class="cta rise" style="animation-delay:.3s" disabled><span>Send popup again</span></button>
+  <button id="popupResend" type="button" class="cta rise" style="animation-delay:.3s"><span>Send popup again</span></button>
+  <div id="popupMsg" class="note" style="margin-top:10px"></div>
 </main>
 
 <script>
@@ -214,7 +213,7 @@ let db, collection, onSnapshot, doc, setDoc, deleteDoc;
 async function loadFs(){ if(db) return; const m = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"); ({collection,onSnapshot,doc,setDoc,deleteDoc} = m); db = m.getFirestore(app); }
 const $ = id => document.getElementById(id);
 const ADMIN_UIDS = ["i2mKbJUdnSSWTCVsIxIbg8Bg1q22"]; /* same uid as in Firestore rules */
-let stopFeedback = null, stopSettings = null, popupEnabled = false;
+let stopFeedback = null;
 let firstRender = true, shownAvg = 0;
 
 /* ---- login stays saved on this device until Sign out ---- */
@@ -252,20 +251,18 @@ $("forgot").addEventListener("click", async () => {
 });
 $("logout").addEventListener("click", () => signOut(auth));
 
-/* ---- popup controls ---- */
-async function savePopup(data, btn) {
-  btn.disabled = true;
-  try { await setDoc(doc(db, "appSettings", "feedback"), { ...data, updatedAt: new Date() }, { merge:true }); }
-  catch(err) { $("popupStatus").textContent = "Could not update: " + (err.code || "check Firestore rules"); $("popupStatus").classList.remove("on"); }
-  finally { btn.disabled = false; if (btn === $("popupResend")) btn.disabled = !popupEnabled; }
-}
-$("popupToggle").addEventListener("click", () => {
-  const turningOn = !popupEnabled;
-  savePopup(turningOn ? { popupEnabled:true, popupVersion:Date.now() } : { popupEnabled:false }, $("popupToggle"));
-});
-$("popupResend").addEventListener("click", () => {
-  if (!popupEnabled) return;
-  savePopup({ popupEnabled:true, popupVersion:Date.now() }, $("popupResend"));
+/* ---- popup control: one button, sends popup to users whose account is older than 2 hours ---- */
+const MIN_ACCOUNT_AGE_MS = 2 * 60 * 60 * 1000;
+$("popupResend").addEventListener("click", async () => {
+  const btn = $("popupResend"), label = btn.querySelector("span"), note = $("popupMsg");
+  btn.disabled = true; label.textContent = "Sending…"; note.textContent = "";
+  try {
+    await setDoc(doc(db, "appSettings", "feedback"), { popupEnabled:true, popupVersion:Date.now(), minAccountAgeMs:MIN_ACCOUNT_AGE_MS, updatedAt:new Date() }, { merge:true });
+    label.textContent = "Popup sent ✓"; note.textContent = "Users with accounts older than 2 hours will see it.";
+  } catch(err) {
+    label.textContent = "Send popup again"; note.textContent = "Could not send: " + (err.code || "check Firestore rules");
+  }
+  setTimeout(() => { label.textContent = "Send popup again"; btn.disabled = false; }, 2000);
 });
 
 /* ---- delete feedback ---- */
@@ -329,6 +326,8 @@ function renderFeedback(items) {
     const name = safe(x.displayName || x.name || x.username || x.email || "Anonymous");
     const rating = getRating(x);
     const comment = safe(x.comment || x.feedback || x.message || x.text || "No written comment.");
+    const pfpRaw = safe(x.photoURL || x.photoUrl || x.pfp || x.avatar || x.avatarUrl || x.profilePic || x.profilePicture || x.profileImage || x.picture || x.image);
+    const pfp = /^(https?:|data:image\/)/i.test(pfpRaw) ? pfpRaw : "";
     const user = x.username ? "@"+safe(x.username) : "";
     const email = safe(x.email);
     const follow = x.followUp === true ? "Follow-up: Yes" : (x.followUp === false ? "Follow-up: No" : "");
@@ -339,7 +338,7 @@ function renderFeedback(items) {
     const delay = firstRender ? `style="animation:rise .5s var(--ease) ${Math.min(i,8)*.06}s both"` : "";
     return `<article class="review" ${delay}>
       <div class="rtop">
-        <div class="av" style="background:${colorFor(name)}">${escapeHtml(name.trim().charAt(0).toUpperCase()||"?")}</div>
+        <div class="av" style="background:${colorFor(name)}">${escapeHtml(name.trim().charAt(0).toUpperCase()||"?")}${pfp ? `<img src="${escapeHtml(pfp)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ""}</div>
         <div class="rmain">
           <div class="rrow"><div class="name">${escapeHtml(name)}</div><div class="when">${escapeHtml(when)}</div></div>
           <div class="rate"><span class="stars sm">${starsHtml(rating)}</span><span>(${rating.toFixed(1)})</span></div>
@@ -358,7 +357,7 @@ async function startDashboard() {
   await loadFs();
   $("login").classList.add("hidden"); $("dashboard").classList.remove("hidden");
   firstRender = true; shownAvg = 0; $("stats").innerHTML = "";
-  stopFeedback?.(); stopSettings?.();
+  stopFeedback?.();
   stopFeedback = onSnapshot(collection(db,"feedback"), snap => {
     const items = snap.docs.map(d=>({id:d.id,...d.data()}));
     items.sort((a,b)=>{
@@ -367,13 +366,6 @@ async function startDashboard() {
     });
     renderFeedback(items);
   }, err => { $("feedbackList").innerHTML = '<div class="empty"></div>'; $("feedbackList").firstChild.textContent = "Could not load feedback (" + (err.code || "error") + "). Check Firestore rules: only the admin account can read."; });
-  stopSettings = onSnapshot(doc(db,"appSettings","feedback"), snap => {
-    popupEnabled = snap.exists() && snap.data().popupEnabled === true;
-    $("popupToggle").classList.toggle("on",popupEnabled);
-    $("popupStatus").textContent = popupEnabled ? "Popup is ON for users" : "Popup is OFF";
-    $("popupStatus").classList.toggle("on",popupEnabled);
-    $("popupToggle").disabled = false; $("popupResend").disabled = !popupEnabled;
-  }, err => { $("popupStatus").textContent = "Cannot read popup setting (" + (err.code || "error") + ")."; $("popupToggle").disabled = false; });
 }
 
 /* ---- auth state (boot splash hides only after Firebase restores the saved session) ---- */
@@ -386,7 +378,7 @@ onAuthStateChanged(auth, user => {
     signOut(auth); return;
   }
   if(user) { startDashboard().catch(e => console.warn(e)).finally(hideBoot); return; }
-  stopFeedback?.(); stopSettings?.();
+  stopFeedback?.();
   $("dashboard").classList.add("hidden"); $("login").classList.remove("hidden");
   hideBoot();
 });
